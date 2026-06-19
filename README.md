@@ -1,5 +1,5 @@
 <div align="center">
-  <h3 align="center">scripts</h3>
+  <h3 align="center">deployment-scripts</h3>
 
   <p align="center">
     Various util + deployment scripts
