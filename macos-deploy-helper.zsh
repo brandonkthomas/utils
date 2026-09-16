@@ -36,6 +36,7 @@ typeset -gA SETTINGS_REQUIRES_SUDO=()
 typeset -gA SETTINGS_MIN_MACOS_VERSION=()
 typeset -gA SETTINGS_OPEN_COMMAND=()
 typeset -gA SETTINGS_RESTART_TARGET=()
+typeset -gA SETTINGS_APPLY_BY_DEFAULT=()
 
 typeset -ga RESTART_TARGETS
 SUDO_REQUIRED="false"
@@ -66,6 +67,7 @@ add_setting() {
     local setting_min_macos_version="$9"
     local setting_open_command="${10}"
     local setting_restart_target="${11}"
+    local setting_apply_by_default="${12:-true}"
 
     SETTINGS_KEYS+=("$setting_id")
     SETTINGS_CATEGORY+=("$setting_id" "$setting_category")
@@ -78,6 +80,7 @@ add_setting() {
     SETTINGS_MIN_MACOS_VERSION+=("$setting_id" "$setting_min_macos_version")
     SETTINGS_OPEN_COMMAND+=("$setting_id" "$setting_open_command")
     SETTINGS_RESTART_TARGET+=("$setting_id" "$setting_restart_target")
+    SETTINGS_APPLY_BY_DEFAULT+=("$setting_id" "$setting_apply_by_default")
 }
 
 # ============================================================
@@ -124,6 +127,18 @@ add_setting \
     "" \
     "Dock"
 
+add_setting \
+    "dock_group_windows_by_application" \
+    "Dock" \
+    "Group Mission Control windows by application" \
+    "1" \
+    "command" \
+    'defaults read com.apple.dock expose-group-apps 2>/dev/null || echo "__MISSING__"' \
+    'defaults write com.apple.dock expose-group-apps -bool true' \
+    "false" \
+    "26.0" \
+    "" \
+    "Dock"
 
 add_setting \
     "finder_show_hidden_files" \
@@ -192,6 +207,45 @@ add_setting \
     "Finder"
 
 add_setting \
+    "finder_disable_extension_change_warning" \
+    "Finder" \
+    "Allow filename extension changes without warning" \
+    "0" \
+    "command" \
+    'defaults read com.apple.finder FXEnableExtensionChangeWarning 2>/dev/null || echo "__MISSING__"' \
+    'defaults write com.apple.finder FXEnableExtensionChangeWarning -bool false' \
+    "false" \
+    "26.0" \
+    "" \
+    "Finder"
+
+add_setting \
+    "finder_search_current_folder" \
+    "Finder" \
+    "Search the current folder by default" \
+    "SCcf" \
+    "command" \
+    'defaults read com.apple.finder FXDefaultSearchScope 2>/dev/null || echo "__MISSING__"' \
+    'defaults write com.apple.finder FXDefaultSearchScope -string "SCcf"' \
+    "false" \
+    "26.0" \
+    "" \
+    "Finder"
+
+add_setting \
+    "finder_default_list_view" \
+    "Finder" \
+    "Use list view by default" \
+    "Nlsv" \
+    "command" \
+    'defaults read com.apple.finder FXPreferredViewStyle 2>/dev/null || echo "__MISSING__"' \
+    'defaults write com.apple.finder FXPreferredViewStyle -string "Nlsv"' \
+    "false" \
+    "26.0" \
+    "" \
+    "Finder"
+
+add_setting \
     "finder_new_window_home_folder" \
     "Finder" \
     "New Finder windows show home folder" \
@@ -202,7 +256,8 @@ add_setting \
     "false" \
     "26.0" \
     "" \
-    "Finder"
+    "Finder" \
+    "false"
 
 add_setting \
     "safari_include_develop_menu" \
@@ -215,7 +270,8 @@ add_setting \
     "false" \
     "26.0" \
     "" \
-    "Safari"
+    "Safari" \
+    "false"
 
 
 add_setting \
@@ -229,7 +285,8 @@ add_setting \
     "false" \
     "26.0" \
     "" \
-    "Safari"
+    "Safari" \
+    "false"
 
 add_setting \
     "terminal_secure_keyboard_entry" \
@@ -245,17 +302,87 @@ add_setting \
     "Terminal"
 
 add_setting \
-    "gatekeeper_master_status" \
+    "activity_monitor_update_every_second" \
+    "Activity Monitor" \
+    "Update process information every second" \
+    "1" \
+    "command" \
+    'defaults read com.apple.ActivityMonitor UpdatePeriod 2>/dev/null || echo "__MISSING__"' \
+    'defaults write com.apple.ActivityMonitor UpdatePeriod -int 1' \
+    "false" \
+    "26.0" \
+    "" \
+    "Activity Monitor"
+
+add_setting \
+    "security_gatekeeper_enabled" \
     "Security" \
-    "Allow apps from any source" \
-    "assessments disabled" \
+    "Gatekeeper assessments enabled" \
+    "assessments enabled" \
     "command" \
     'spctl --status 2>/dev/null | tr "[:upper:]" "[:lower:]" || echo "__ERROR__"' \
-    'sudo spctl --master-disable' \
+    'sudo spctl --global-enable' \
     "true" \
     "26.0" \
     "" \
-    ""
+    "" \
+    "true"
+
+add_setting \
+    "security_firewall_enabled" \
+    "Security" \
+    "Application Firewall enabled" \
+    "enabled" \
+    "command" \
+    'firewall_status="$(/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>/dev/null)"; if [[ "$firewall_status" == *"enabled"* ]]; then echo "enabled"; elif [[ "$firewall_status" == *"disabled"* ]]; then echo "disabled"; else echo "__ERROR__:unable to read firewall status"; fi' \
+    'sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on' \
+    "true" \
+    "26.0" \
+    "" \
+    "" \
+    "true"
+
+add_setting \
+    "security_filevault_enabled" \
+    "Security" \
+    "FileVault enabled" \
+    "on" \
+    "guided" \
+    'filevault_status="$(fdesetup status 2>/dev/null)"; if [[ "$filevault_status" == *"FileVault is On"* ]]; then echo "on"; elif [[ "$filevault_status" == *"FileVault is Off"* ]]; then echo "off"; else echo "__ERROR__:unable to read FileVault status"; fi' \
+    'open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?FileVault"' \
+    "false" \
+    "26.0" \
+    'open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?FileVault"' \
+    "" \
+    "false"
+
+add_setting \
+    "security_sip_enabled" \
+    "Security" \
+    "System Integrity Protection enabled" \
+    "enabled" \
+    "check" \
+    'csrutil status 2>/dev/null | sed -n "s/^System Integrity Protection status: \\([^.]*\\).*/\\1/p" | tr "[:upper:]" "[:lower:]"' \
+    '' \
+    "false" \
+    "26.0" \
+    "" \
+    "" \
+    "false"
+
+add_setting \
+    "security_remote_login_disabled" \
+    "Security" \
+    "Remote Login disabled" \
+    "disabled" \
+    "command" \
+    'if launchctl print-disabled system 2>/dev/null | grep -q "\"com.openssh.sshd\" => disabled"; then echo "disabled"; else echo "enabled"; fi' \
+    'sudo systemsetup -setremotelogin off' \
+    "true" \
+    "26.0" \
+    "" \
+    "" \
+    "true"
 
 add_setting \
     "system_computer_name" \
@@ -268,7 +395,8 @@ add_setting \
     "true" \
     "26.0" \
     "" \
-    ""
+    "" \
+    "false"
 
 add_setting \
     "system_host_name" \
@@ -281,7 +409,8 @@ add_setting \
     "true" \
     "26.0" \
     "" \
-    ""
+    "" \
+    "false"
 
 add_setting \
     "system_local_host_name" \
@@ -294,7 +423,8 @@ add_setting \
     "true" \
     "26.0" \
     "" \
-    ""
+    "" \
+    "false"
 
 add_setting \
     "developer_homebrew_installed" \
@@ -333,7 +463,8 @@ add_setting \
     "false" \
     "26.0" \
     "" \
-    "TextEdit"
+    "TextEdit" \
+    "false"
 
 add_setting \
     "textedit_plain_text_default" \
@@ -346,24 +477,51 @@ add_setting \
     "false" \
     "26.0" \
     "" \
-    "TextEdit"
+    "TextEdit" \
+    "false"
 
 add_setting \
     "system_prefer_tabs_always" \
-    "System Settings" \
+    "Window Management" \
     "Prefer tabs: Always" \
-    "manual" \
-    "manual" \
-    'echo "manual"' \
-    'open "x-apple.systempreferences:com.apple.Desktop-Settings.extension"' \
+    "always" \
+    "command" \
+    'defaults read NSGlobalDomain AppleWindowTabbingMode 2>/dev/null || echo "__MISSING__"' \
+    'defaults write NSGlobalDomain AppleWindowTabbingMode -string "always"' \
     "false" \
     "26.0" \
-    'open "x-apple.systempreferences:com.apple.Desktop-Settings.extension"' \
+    "" \
+    ""
+
+add_setting \
+    "keyboard_disable_period_substitution" \
+    "Keyboard & Text" \
+    "Disable period substitution after double-space" \
+    "0" \
+    "command" \
+    'defaults read NSGlobalDomain NSAutomaticPeriodSubstitutionEnabled 2>/dev/null || echo "__MISSING__"' \
+    'defaults write NSGlobalDomain NSAutomaticPeriodSubstitutionEnabled -bool false' \
+    "false" \
+    "26.0" \
+    "" \
+    ""
+
+add_setting \
+    "keyboard_key_repeat" \
+    "Keyboard & Text" \
+    "Key repeat: fast with short delay" \
+    "2|25" \
+    "command" \
+    'printf "%s|%s" "$(defaults read NSGlobalDomain KeyRepeat 2>/dev/null || echo "__MISSING__")" "$(defaults read NSGlobalDomain InitialKeyRepeat 2>/dev/null || echo "__MISSING__")"' \
+    'defaults write NSGlobalDomain KeyRepeat -int 2 && defaults write NSGlobalDomain InitialKeyRepeat -int 25' \
+    "false" \
+    "26.0" \
+    "" \
     ""
 
 add_setting \
     "time_machine_configure" \
-    "System Settings" \
+    "System Settings (Manual)" \
     "Time Machine: Configure as needed" \
     "manual" \
     "manual" \
@@ -372,11 +530,12 @@ add_setting \
     "false" \
     "26.0" \
     'open "x-apple.systempreferences:com.apple.TimeMachine-Settings.extension"' \
-    ""
+    "" \
+    "false"
 
 add_setting \
     "keyboard_backlight_timeout" \
-    "System Settings" \
+    "System Settings (Manual)" \
     "Backlight off after inactivity: 30 seconds" \
     "manual" \
     "manual" \
@@ -385,24 +544,12 @@ add_setting \
     "false" \
     "26.0" \
     'open "x-apple.systempreferences:com.apple.Keyboard-Settings.extension"' \
-    ""
-
-add_setting \
-    "keyboard_key_repeat" \
-    "System Settings" \
-    "Key repeat & speed" \
-    "manual" \
-    "manual" \
-    'echo "manual"' \
-    'open "x-apple.systempreferences:com.apple.Keyboard-Settings.extension"' \
-    "false" \
-    "26.0" \
-    'open "x-apple.systempreferences:com.apple.Keyboard-Settings.extension"' \
-    ""
+    "" \
+    "false"
 
 add_setting \
     "display_night_shift" \
-    "System Settings" \
+    "System Settings (Manual)" \
     "Night Shift: Sunrise to Sunset" \
     "manual" \
     "manual" \
@@ -411,32 +558,33 @@ add_setting \
     "false" \
     "26.0" \
     'open "x-apple.systempreferences:com.apple.Displays-Settings.extension"' \
-    ""
+    "" \
+    "false"
 
 add_setting \
     "display_theme_auto" \
-    "System Settings" \
+    "Appearance" \
     "Theme: Auto" \
-    "manual" \
-    "manual" \
-    'echo "manual"' \
-    'open "x-apple.systempreferences:com.apple.Appearance-Settings.extension"' \
+    "1" \
+    "command" \
+    'defaults read NSGlobalDomain AppleInterfaceStyleSwitchesAutomatically 2>/dev/null || echo "__MISSING__"' \
+    'defaults write NSGlobalDomain AppleInterfaceStyleSwitchesAutomatically -bool true' \
     "false" \
     "26.0" \
-    'open "x-apple.systempreferences:com.apple.Appearance-Settings.extension"' \
+    "" \
     ""
 
 add_setting \
     "display_icons_dark_auto" \
-    "System Settings" \
+    "Appearance" \
     "Icons: Dark (Auto)" \
-    "manual" \
-    "manual" \
-    'echo "manual"' \
-    'open "x-apple.systempreferences:com.apple.Appearance-Settings.extension"' \
+    "RegularAutomatic" \
+    "command" \
+    'defaults read NSGlobalDomain AppleIconAppearanceTheme 2>/dev/null || echo "__MISSING__"' \
+    'defaults write NSGlobalDomain AppleIconAppearanceTheme -string "RegularAutomatic"' \
     "false" \
     "26.0" \
-    'open "x-apple.systempreferences:com.apple.Appearance-Settings.extension"' \
+    "" \
     ""
 
 print_header() {
@@ -447,7 +595,7 @@ print_header() {
     echo "(1) Apply recommended settings"
     echo "(2) Apply individual settings"
     echo "(3) Get current status of all settings"
-    echo "(4) Gatekeeper: disable (allow any source)"
+    echo "(4) Gatekeeper: reveal Allow Apps from Anywhere option"
     echo "(5) Gatekeeper: enable"
     echo "(6) Quit"
     echo
@@ -766,6 +914,10 @@ print_status_table() {
             fi
         fi
 
+        if [[ "${SETTINGS_APPLY_BY_DEFAULT[$setting_id]-true}" != "true" ]]; then
+            detail_text+=" [individual only]"
+        fi
+
         if [[ "${SETTINGS_STATUS_TYPE[$setting_id]-}" == "info" ]]; then
             printf "• %-50s %s\n" "$setting_title" "$detail_text"
         else
@@ -796,7 +948,28 @@ apply_setting() {
         return 1
     fi
 
+    if [[ "$status_type" == "info" || "$status_type" == "check" ]]; then
+        printf "Skipping: %s (status only)\n" "$setting_title"
+        return 0
+    fi
+
     if [[ "$status_type" == "manual" ]]; then
+        printf "Opening: %s ... " "$setting_title"
+        if eval "$open_command" >/dev/null 2>&1; then
+            echo "Opened"
+            return 0
+        else
+            echo "Failed"
+            return 1
+        fi
+    fi
+
+    if [[ "$status_type" == "guided" ]]; then
+        if is_setting_match "$setting_id" "$current_value"; then
+            printf "Skipping: %s (already set)\n" "$setting_title"
+            return 0
+        fi
+
         printf "Opening: %s ... " "$setting_title"
         if eval "$open_command" >/dev/null 2>&1; then
             echo "Opened"
@@ -842,7 +1015,9 @@ apply_recommended_settings() {
     local selected_settings=()
 
     for setting_id in "${SETTINGS_KEYS[@]}"; do
-        selected_settings+=("$setting_id")
+        if [[ "${SETTINGS_APPLY_BY_DEFAULT[$setting_id]-true}" == "true" ]]; then
+            selected_settings+=("$setting_id")
+        fi
     done
 
     set_sudo_required_for_selection "${selected_settings[@]}"
@@ -896,7 +1071,11 @@ apply_individual_settings() {
         choice_icon="$(get_choice_icon "$setting_id" "$current_value")"
 
         if [[ "${SETTINGS_STATUS_TYPE[$setting_id]-}" == "info" ]]; then
-            printf "• %-50s (current: %s)  Apply? [Y/N]: " "$setting_title" "$current_value"
+            printf "• %-50s (current: %s; status only)\n" "$setting_title" "$current_value"
+            continue
+        elif [[ "${SETTINGS_STATUS_TYPE[$setting_id]-}" == "check" ]]; then
+            printf "• %-50s %b  (current: %s; status only)\n" "$setting_title" "$choice_icon" "$current_value"
+            continue
         else
             printf "• %-50s %b  Apply? [Y/N]: " "$setting_title" "$choice_icon"
         fi
@@ -944,12 +1123,12 @@ disable_gatekeeper_now() {
     fi
 
     echo
-    printf "Disabling Gatekeeper ... "
+    printf "Revealing Gatekeeper's Allow Apps from Anywhere option ... "
     local gatekeeper_output
-    gatekeeper_output="$(sudo spctl --master-disable 2>&1)"
+    gatekeeper_output="$(sudo spctl --global-disable 2>&1)"
     local gatekeeper_exit_code=$?
     if [[ "$gatekeeper_exit_code" -eq 0 ]]; then
-        echo "Done"
+        echo "Done; select the option in Privacy & Security if needed"
     else
         if [[ -n "$gatekeeper_output" ]]; then
             echo "Failed: $gatekeeper_output"
@@ -970,7 +1149,7 @@ enable_gatekeeper_now() {
     echo
     printf "Enabling Gatekeeper ... "
     local gatekeeper_output
-    gatekeeper_output="$(sudo spctl --master-enable 2>&1)"
+    gatekeeper_output="$(sudo spctl --global-enable 2>&1)"
     local gatekeeper_exit_code=$?
     if [[ "$gatekeeper_exit_code" -eq 0 ]]; then
         echo "Done"
