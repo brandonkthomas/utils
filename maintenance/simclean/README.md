@@ -1,15 +1,13 @@
-# maintenance-scripts
-
-## simclean
+# simclean
 
 iOS Simulator disk usage report and cleanup. Requires Xcode and `jq`
 (`/usr/bin/jq` ships with macOS 15+).
 
 ```bash
-$HOME/src/maintenance-scripts/simclean                 # read-only report
-$HOME/src/maintenance-scripts/simclean -v              # also list never-booted devices
-$HOME/src/maintenance-scripts/simclean clean leftovers duplicates --dry-run
-$HOME/src/maintenance-scripts/simclean clean runtimes --days 30
+$HOME/src/utils/maintenance/simclean/simclean                 # read-only report
+$HOME/src/utils/maintenance/simclean/simclean -v              # also list never-booted devices
+$HOME/src/utils/maintenance/simclean/simclean clean leftovers duplicates --dry-run
+$HOME/src/utils/maintenance/simclean/simclean clean runtimes --days 30
 ```
 
 The report covers:
