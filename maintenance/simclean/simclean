@@ -8,7 +8,7 @@
 set -u
 set -o pipefail
 
-VERSION="0.2"
+VERSION="0.3"
 DAYS="${SIMCLEAN_DAYS:-90}"
 VERBOSE=0
 DRY_RUN=0
@@ -166,6 +166,12 @@ $all[0] as $A
       lastUsed: (.lastUsedAt | ts), path,
       installed: $birth[.path]
     } ]
+# CoreSimulator can register one disk image several times; only one record is
+# mounted and the rest report "Cryptex Mount Preferred". Collapse records that
+# share a build and image path, keeping the Ready (else most recently used) one.
+| group_by(.build + "|" + (.path // .uuid))
+| map(sort_by([(if .state == "Ready" then 0 else 1 end), -(.lastUsed // 0)])
+      | .[0] + {dupRecords: (.[1:] | map(.uuid))})
 | map(. as $r
       | [ $devs[] | select(.set == "main" and .rid == $r.rid) ] as $d
       | . + {
@@ -499,7 +505,8 @@ report_command() {
            (if .unused then "UNUSED" else empty end),
            (if .booted then "booted" else empty end),
            (if .deletable then empty else "not-deletable" end),
-           (if .state != "Ready" then .state else empty end) ] | join(" ")) ]
+           (if .state != "Ready" then .state else empty end),
+           (.dupRecords | length | if . > 0 then "+\(.)-dup-record(s)" else empty end) ] | join(" ")) ]
     | @tsv' "$WORK/model.json" |
   while IFS=$'\t' read -r name build size last devices notes; do
     printf '  %-28s %-11s %9s  %-10s %-14s %s\n' "$name" "$build" "$size" "$last" "$devices" "$(color_notes "$notes")"

@@ -15,7 +15,9 @@ The report covers:
 - Disk usage of runtimes, devices, XCTest clones, dyld caches and logs, plus
   DerivedData for context.
 - Installed runtimes with build, size, last use, device count, and whether the
-  selected Xcode uses it.
+  selected Xcode uses it. Records that share a build and disk image (CoreSimulator
+  sometimes registers one image several times, marking the extras Unusable) are
+  shown and counted once, noted as `+N-dup-record(s)`.
 - Devices sorted by size with last boot, and flags for duplicate, unavailable
   and unused.
 - DeviceSupport folders checked against paired physical devices
